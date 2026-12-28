@@ -1,0 +1,30 @@
+name: session
+# سعر الجلسة السعودية كل نصف ساعة، من 10 صباحًا إلى 3 عصرًا بتوقيت الرياض
+on:
+  schedule:
+    - cron: "12,42 7-11 * * 0-4"
+    - cron: "12 12 * * 0-4"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: session, cancel-in-progress: true }
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q --depth 1 origin data && git worktree add -q state FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r pipeline/requirements.txt
+      - id: s
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          PYTHONPATH: pipeline
+        run: python -u pipeline/session.py
+      - if: steps.s.outputs.push == 'true'
+        run: |
+          cd session && git init -q -b session && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add session.enc && git commit -qm session
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ github.token }}" | base64 -w0)" push -qf https://github.com/${{ github.repository }} session

@@ -1,0 +1,55 @@
+name: update
+# بعد إغلاق السوق السعودي (15:47 الرياض) وبعد إغلاق الأمريكي (02:47 الرياض)
+on:
+  schedule:
+    - cron: "47 12 * * 0-4"
+    - cron: "47 23 * * 1-5"
+  push:
+    branches: [main]
+    paths: ["web/**", "pipeline/**", "seed/**", ".github/workflows/update.yml"]
+  workflow_dispatch:
+    inputs:
+      force: { type: boolean, default: true, description: "أعد البناء حتى دون يوم تداول جديد" }
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: update, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: { name: github-pages, url: "${{ steps.dep.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: State branch
+        run: |
+          if git ls-remote --exit-code origin data >/dev/null; then git fetch -q --depth 1 origin data:refs/remotes/origin/data && git worktree add -q -B data state origin/data
+          else git worktree add -q --orphan -b data state; fi
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r pipeline/requirements.txt
+      - name: Update
+        id: u
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          FORCE: ${{ (github.event_name == 'push' || inputs.force) && '1' || '0' }}
+          PYTHONPATH: pipeline
+        run: |
+          for i in 1 2; do
+            if python -u pipeline/update.py; then exit 0; fi
+            [ $i = 1 ] && git -C state checkout -q -- . 2>/dev/null || true
+            [ $i = 1 ] && sleep 600
+          done
+          exit 1
+      - if: steps.u.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - if: steps.u.outputs.deploy == 'true'
+        id: dep
+        uses: actions/deploy-pages@v4
+      - name: Save state
+        if: steps.u.outputs.state == 'true'
+        run: |
+          cd state && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && (git diff --cached --quiet || git commit -qm "state $(date -u +%F)") && git push -q origin data
