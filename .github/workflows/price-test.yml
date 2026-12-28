@@ -1,0 +1,27 @@
+name: price-test
+# اختبار فقط: هل تستطيع خوادم GitHub جلب الأسعار من Yahoo؟ لا يحفظ ولا ينشر أي سعر.
+on:
+  push:
+    branches: [price-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q yfinance numpy pandas
+      - name: Fetch
+        run: python -u fetch.py
+      - name: Counts and dates only
+        run: |
+          python - <<'PY'
+          import json
+          q = json.load(open("work/quality.json"))["m"]
+          for m in ("sa", "us"):
+              print(m, {k: q[m][k] for k in ("symbols", "priced", "stale", "last", "days")})
+          PY
