@@ -27,7 +27,7 @@ async function loadSes(){try{const r=await fetch(sesURL(),{cache:'no-cache'});if
 const ses=r=>{if(r.m!=='sa'||r.old)return null;const q=SES?.q[r.id];return q?{p:q[0],t:q[1],h:q[2],l:q[3],ch:(q[0]/r.px-1)*100}:null};
 const DB={rows:[],by:new Map(),mk:null,acc:null,live:null,news:null,at:null,sh:96},shC={};
 async function loadCore(){const[i,m]=await Promise.all([J('index.json'),J('market.json')]);DB.at=i.at;DB.sh=i.sh;DB.mk=m.mk;DB.q=m.q;DB.rows=[];for(const k of['sa','us'])for(const r of i.rows[k]){const o={m:k};i.cols.forEach((c,j)=>o[c]=r[j]);o.en=o.name;if(k==='sa'&&AR.has(o.id))o.name=AR.get(o.id);o.mc=o.mc?o.mc*1e6:null;DB.rows.push(o);DB.by.set(o.id,o)}}
-const lazy=k=>DB[k]?Promise.resolve(DB[k]):J({acc:'accuracy',live:'live',news:'news'}[k]+'.json').then(x=>DB[k]=x);
+const lazy=k=>DB[k]?Promise.resolve(DB[k]):J({acc:'accuracy',live:'live',news:'news',guide:'guide'}[k]+'.json').then(x=>DB[k]=x);
 const shard=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt())%DB.sh,7);
 async function detail(id){const k=shard(id);const s=await(shC[k]??=J(`d-${k}.json`).catch(e=>{delete shC[k];throw e})),x=s[id];if(!x)throw Error('missing');if(!x.D){const b=Uint8Array.from(atob(x.b),c=>c.charCodeAt()),v=new DataView(b.buffer),n=b.length/10,g=q=>Array.from({length:n},(_,i)=>v.getUint16(2*(q*n+i),true)),p=a=>a.map(z=>z/x.k+x.lo),cal=DB.mk[DB.by.get(id).m].cal;x.D={t:cal.slice(x.f,x.f+n),o:p(g(0)),h:p(g(1)),l:p(g(2)),c:p(g(3)),v:g(4).map(z=>Math.round(Math.expm1(z/2600)))};delete x.b}return x}
 // مؤشرات للشارت والباك تست (نفس تعريفات خط المعالجة)

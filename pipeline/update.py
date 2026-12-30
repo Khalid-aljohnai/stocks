@@ -32,7 +32,12 @@ due = subprocess.run([sys.executable, str(P / "build.py"), "due"], check=True, c
 for f in due:
     d = pathlib.Path(f).stem
     if V.has(f"log/{d}"): (W / "log" / f"{d}.json").write_bytes(V.load(k, f"log/{d}"))
-run("build.py"); run("news.py", check=False)
+if V.has("guide"): (W / "guide.json").write_bytes(V.load(k, "guide"))
+run("build.py"); run("news.py", check=False); run("guide.py")
+g1 = json.loads(pathlib.Path("out/v2/guide.json").read_text())["paper"]
+if V.has("guide"):
+    g0 = json.loads((W / "guide.json").read_text())["paper"]
+    if len(g1["done"]) < len(g0["done"]) or len(g1["eq"]) < len(g0["eq"]) or g1["start"] != g0["start"]: sys.exit("سجل المرشد تقلص. لم يُنشر شيء.")
 new = json.loads(pathlib.Path("out/v2/live.json").read_text())
 if len(new["picks"]) < len(old["picks"]) or len(new["tasi"]) < len(old.get("tasi", [])) or any(v["n"] > new["agg"].get(a, {"n": 0})["n"] for a, v in old["agg"].items()): sys.exit("سجل الأداء تقلص. لم يُنشر شيء.")
 # الموقع: واجهة عادية وبيانات مشفّرة فقط
@@ -41,6 +46,7 @@ for f in pathlib.Path("out/v2").glob("*.json"): (SITE / "data" / (f.stem + ".enc
 shutil.copy(V.S / "check.enc", SITE / "data/check.enc")
 (SITE / "data/key.json").write_text(json.dumps({"salt": (V.S / "salt.txt").read_text(), "it": V.IT}))
 V.save(k, "live", pathlib.Path("out/v2/live.json").read_bytes())
+V.save(k, "guide", pathlib.Path("out/v2/guide.json").read_bytes())
 for n in ("fund", "accuracy"): V.save(k, n, (W / f"{n}.json").read_bytes())
 for f in pathlib.Path("out/v2/log").glob("*.json"):
     b = f.read_bytes(); n = f"log/{f.stem}"
