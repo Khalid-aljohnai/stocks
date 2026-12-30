@@ -2,7 +2,7 @@
 يتوقف دون نشر إذا نقصت البيانات أو تقلص السجل. FORCE=1 يعيد البناء حتى دون يوم تداول جديد.
 """
 import datetime as dt, json, os, pathlib, shutil, subprocess, sys
-import vault as V
+import vault as V, tail as T
 P = pathlib.Path(__file__).parent; W = pathlib.Path("work"); SITE = pathlib.Path("site"); FORCE = os.environ.get("FORCE") == "1"
 def out(k, v):
     print(f"{k}={v}"); f = os.environ.get("GITHUB_OUTPUT")
@@ -18,6 +18,7 @@ if not V.has("live"):
 for n in ("fund", "accuracy", "live"): (W / f"{n}.json").write_bytes(V.load(k, n))
 old = json.loads((W / "live.json").read_text()); lf = V.S / "last.json"; prev = json.loads(lf.read_text()) if lf.exists() else {}
 run("fetch.py")
+if prev and V.has("tail"): print("restored", T.restore(json.loads(V.load(k, "tail")), {m: v["last"] for m, v in prev.items()}))
 q = json.loads((W / "quality.json").read_text())["m"]; now = {m: {"last": q[m]["last"], "n": q[m]["priced"]} for m in q}; print(now)
 for m in now:
     if prev and now[m]["n"] < prev[m]["n"] * .9: sys.exit(f"عدد أسهم السوق {m} نقص أكثر من 10%. لم يُنشر شيء.")
@@ -44,6 +45,8 @@ for n in ("fund", "accuracy"): V.save(k, n, (W / f"{n}.json").read_bytes())
 for f in pathlib.Path("out/v2/log").glob("*.json"):
     b = f.read_bytes(); n = f"log/{f.stem}"
     if not V.has(n) or V.load(k, n) != b: V.save(k, n, b)
+import pickle
+V.save(k, "tail", T.dump(pickle.load(open(W / "px.pkl", "rb"))))
 lf.write_text(json.dumps(now)); (V.S / "sa.json").write_text(json.dumps([x["y"] for x in json.loads((W / "meta.json").read_text()) if x["m"] == "sa"]))
 left = [f for f in SITE.rglob("*.json") if f.name != "key.json"]; assert not left, left
 out("deploy", "true"); out("state", "true"); print("MB", round(sum(f.stat().st_size for f in SITE.rglob("*") if f.is_file()) / 1e6, 1))
