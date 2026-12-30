@@ -34,10 +34,10 @@ for f in due:
     if V.has(f"log/{d}"): (W / "log" / f"{d}.json").write_bytes(V.load(k, f"log/{d}"))
 if V.has("guide"): (W / "guide.json").write_bytes(V.load(k, "guide"))
 run("build.py"); run("news.py", check=False); run("guide.py")
-g1 = json.loads(pathlib.Path("out/v2/guide.json").read_text())["paper"]
+g1 = json.loads(pathlib.Path("out/v2/guide.json").read_text())
 if V.has("guide"):
-    g0 = json.loads((W / "guide.json").read_text())["paper"]
-    if len(g1["done"]) < len(g0["done"]) or len(g1["eq"]) < len(g0["eq"]) or g1["start"] != g0["start"]: sys.exit("سجل المرشد تقلص. لم يُنشر شيء.")
+    g0 = json.loads((W / "guide.json").read_text()); g0 = {"sa": g0} if "paper" in g0 else g0
+    if any(len(g1[m]["paper"][x]) < len(z["paper"][x]) or g1[m]["paper"]["start"] != z["paper"]["start"] for m, z in g0.items() for x in ("done", "eq")): sys.exit("سجل المرشد تقلص. لم يُنشر شيء.")
 new = json.loads(pathlib.Path("out/v2/live.json").read_text())
 if len(new["picks"]) < len(old["picks"]) or len(new["tasi"]) < len(old.get("tasi", [])) or any(v["n"] > new["agg"].get(a, {"n": 0})["n"] for a, v in old["agg"].items()): sys.exit("سجل الأداء تقلص. لم يُنشر شيء.")
 # الموقع: واجهة عادية وبيانات مشفّرة فقط
